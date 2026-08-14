@@ -1,0 +1,22 @@
+# Jarvis dependencies
+# Install with: pip install -r requirements.txt
+
+###############################################################################
+# Core
+###############################################################################
+PyYAML>=6.0,<7.0          # config.yaml loading
+requests>=2.31,<3.0       # OpenAI-compatible LLM calls
+watchdog>=4.0,<7.0        # live file-index watching (optional at runtime)
+
+###############################################################################
+# UI
+###############################################################################
+pywebview[edgechromium]>=5.0,<7.0   # frameless orb popup window (WebView2 backend)
+pystray>=0.19,<1.0        # system tray icon
+pillow>=10.0,<12.0        # tray icon image rendering + icon generation
+
+###############################################################################
+# Windows-specific
+###############################################################################
+pywin32>=306             # single-instance mutex, shortcut creation
+keyboard>=0.13,<1.0       # global hotkey (Shift+Space)

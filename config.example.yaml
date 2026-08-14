@@ -1,0 +1,27 @@
+# Jarvis configuration template.
+# Copy this file to config.yaml and fill in your own values.
+# config.yaml is git-ignored because it holds API keys.
+
+# Keyword -> executable / path for quick app launching.
+# These are merged over Jarvis's built-in aliases (notepad, calc, cmd, ...).
+app_aliases:
+  chrome: C:\Program Files\Google\Chrome\Application\chrome.exe
+  vs code: C:\Users\<YOUR_USERNAME>\AppData\Local\Programs\Microsoft VS Code\Code.exe
+
+# Folders recursively indexed for file search. "~/..." is expanded to your
+# home directory; "~/This PC" expands to all fixed drives.
+index_folders:
+  - ~/Documents
+  - ~/Desktop
+  - ~/Downloads
+
+# Optional model used to classify commands the built-in fast paths miss.
+# With provider "openrouter", base_url is auto-filled if left empty.
+llm:
+  provider: openrouter
+  model: google/gemma-4-26b-a4b-it:free
+  api_key: "sk-or-v1-REPLACE_WITH_YOUR_KEY"
+  base_url: "https://openrouter.ai/api/v1"   # optional; derived from provider if empty
+
+# Global hotkey that summons the orb (keyboard lib format, e.g. "shift+space").
+hotkey: "shift+space"

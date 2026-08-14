@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# App runtime data & logs
+logs/
+data/file_index.db
+
+# Packaging
+dist/
+build/
+*.spec
+
+# Config (contains API keys) - copy config.example.yaml to config.yaml
+config.yaml
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

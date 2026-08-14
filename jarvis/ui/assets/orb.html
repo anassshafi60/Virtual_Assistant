@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Particles Swarm Export</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0b0d12;
+        }
+        body {
+            display: flex;
+            align-items: stretch;
+            justify-content: stretch;
+        }
+        #orb-panel {
+            position: relative;
+            flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
+            background: #0b0d12;
+            overflow: hidden;
+            pointer-events: none;
+        }
+        #orb-canvas-wrap {
+            flex: 1 1 0;
+            min-height: 0;
+            position: relative;
+            overflow: hidden;
+            pointer-events: auto;
+        }
+        #orb-canvas-wrap canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #orb-strip {
+            flex: 0 0 auto;
+            height: 84px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 16px;
+            pointer-events: none;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            background: #10131a;
+        }
+        #orb-input {
+            pointer-events: auto;
+            width: 240px;
+            padding: 10px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            background: #1a1e27;
+            color: #fff;
+            font: 14px/1.4 system-ui, sans-serif;
+            outline: none;
+            text-align: center;
+        }
+        #orb-input::placeholder { color: rgba(255, 255, 255, 0.5); }
+        #orb-input:focus { border-color: rgba(255, 255, 255, 0.35); }
+        #orb-response {
+            flex: 0 0 auto;
+            pointer-events: none;
+            color: rgba(255, 255, 255, 0.9);
+            font: 13px/1.4 system-ui, sans-serif;
+            max-width: 340px;
+            text-align: center;
+            max-height: 22px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+    </style>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "./vendor/three.module.js",
+            "three/addons/": "./vendor/addons/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="orb-panel">
+        <div id="orb-canvas-wrap"></div>
+        <div id="orb-strip">
+            <div id="orb-response"></div>
+            <input id="orb-input" type="text" placeholder="Ask Jarvis..." autocomplete="off" spellcheck="false" />
+        </div>
+    </div>
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        // CONFIG
+        const COUNT = 20000;
+        const SPEED_MULT = 1;
+        const AUTO_SPIN = true;
+
+        // SETUP
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.01);
+        const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 2000);
+        camera.position.set(0, 0, 100);
+
+        // Render into the canvas container, not the full viewport.
+        const canvasWrap = document.getElementById('orb-canvas-wrap');
+
+        const renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            powerPreference: "high-performance",
+        });
+        canvasWrap.appendChild(renderer.domElement);
+        renderer.setClearColor(0x000000, 1);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.autoRotate = AUTO_SPIN;
+        controls.autoRotateSpeed = 2.0;
+
+        // POST PROCESSING
+        const composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 1.5, 0.4, 0.85);
+        bloomPass.strength = 1.8; bloomPass.radius = 0.4; bloomPass.threshold = 0;
+        composer.addPass(bloomPass);
+
+        // Resize against the canvas container's own box, including on layout
+        // changes (flex strip resizing) not just window resizes.
+        function resizeCanvas() {
+            const w = canvasWrap.clientWidth;
+            const h = canvasWrap.clientHeight;
+            if (!w || !h) return;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            composer.setSize(w, h);
+        }
+        resizeCanvas();
+        if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(resizeCanvas).observe(canvasWrap);
+        } else {
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        // SWARM OBJECTS
+        const dummy = new THREE.Object3D();
+        const color = new THREE.Color();
+        const target = new THREE.Vector3();
+        const pColor = new THREE.Color(); // Kept for safety, for potential references
+        
+        // INSTANCED MESH
+        const geometry = new THREE.TetrahedronGeometry(0.25);
+        const material = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        
+        const instancedMesh = new THREE.InstancedMesh(geometry, material, COUNT);
+        instancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        scene.add(instancedMesh);
+
+        // DATA ARRAYS
+        const positions = [];
+        for(let i=0; i<COUNT; i++) {
+            positions.push(new THREE.Vector3((Math.random()-0.5)*100, (Math.random()-0.5)*100, (Math.random()-0.5)*100));
+            instancedMesh.setColorAt(i, color.setHex(0x00ff88)); // Init Color
+        }
+
+        // CONTROL STUBS
+        const PARAMS = {"radius":38,"flow":0.8,"turb":0.45,"shell":0.25,"hueShift":0.35};
+        const addControl = (id, label, min, max, val) => {
+            return PARAMS[id] !== undefined ? PARAMS[id] : val;
+        };
+        const setInfo = () => {};
+        const annotate = () => {};
+
+        // ORB STATES — Jarvis UI hooks (maps to the existing PARAMS fields)
+        const _lerp = (a, b, t) => a + (b - a) * t;
+        const _lerpK = (d) => 1 - Math.exp(-d / 0.15);
+
+        const ORB_STATES = {
+            idle:      { radius: 38,  flow: 0.8,  turb: 0.45, shell: 0.25, hueShift: 0.35 },
+            listening: { radius: 40,  flow: 1.6,  turb: 0.45, shell: 0.25, hueShift: 0.72 },
+            thinking:  { radius: 36,  flow: 2.6,  turb: 0.92, shell: 0.30, hueShift: 0.50 },
+            speaking:  { radius: 38,  flow: 2.2,  turb: 0.60, shell: 0.25, hueShift: 0.62 }
+        };
+
+        let _activeState = "idle";
+        let _orbTimer = performance.now();
+        let _speakTimer = null;
+
+        function setOrbState(stateName) {
+            if (!ORB_STATES[stateName]) return false;
+            _activeState = stateName;
+            if (stateName === "speaking") {
+                clearTimeout(_speakTimer);
+                _speakTimer = setTimeout(() => setOrbState("listening"), 4000);
+            }
+            return true;
+        }
+        window.setOrbState = setOrbState;
+
+        function _orbTicker() {
+            const now = performance.now();
+            const delta = Math.min((now - _orbTimer) / 1000, 0.2);
+            _orbTimer = now;
+
+            const preset = ORB_STATES[_activeState];
+            if (_activeState === "speaking") {
+                PARAMS.radius = preset.radius * (1.0 + 0.06 * Math.sin(now * 0.035));
+            } else {
+                PARAMS.radius = _lerp(PARAMS.radius, preset.radius, _lerpK(delta));
+            }
+            const k = _lerpK(delta);
+            PARAMS.flow = _lerp(PARAMS.flow, preset.flow, k);
+            PARAMS.turb = _lerp(PARAMS.turb, preset.turb, k);
+            PARAMS.shell = _lerp(PARAMS.shell, preset.shell, k);
+            PARAMS.hueShift = _lerp(PARAMS.hueShift, preset.hueShift, k);
+
+            requestAnimationFrame(_orbTicker);
+        }
+        requestAnimationFrame(_orbTicker);
+
+        // ANIMATION LOOP
+        const clock = new THREE.Clock();
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime() * SPEED_MULT;
+            
+            // Shader Time Update
+            if(material.uniforms && material.uniforms.uTime) {
+                material.uniforms.uTime.value = time;
+            }
+
+            controls.update();
+
+            // SWARM LOGIC
+            const count = COUNT; // Alias for user code compatibility
+            for(let i=0; i<COUNT; i++) {
+                 // USER CODE INJECTION START
+                 const radius = addControl("radius", "Orb Radius", 20, 120, 60);
+                 const flow = addControl("flow", "Flow Speed", 0, 3, 0.8);
+                 const turb = addControl("turb", "Turbulence", 0, 1, 0.45);
+                 const shell = addControl("shell", "Glass Depth", 0, 1, 0.25);
+                 const hueShift = addControl("hueShift", "Hue Drift", 0, 1, 0.35);
+                 
+                 const t = time * flow;
+                 
+                 // Fibonacci sphere distribution for even coverage
+                 const golden = 2.399963229728653;
+                 const frac = (i + 0.5) / count;
+                 const y0 = 1.0 - 2.0 * frac;
+                 const r0 = Math.sqrt(Math.max(0.0, 1.0 - y0 * y0));
+                 const th = golden * i;
+                 
+                 let x = r0 * Math.cos(th);
+                 let y = y0;
+                 let z = r0 * Math.sin(th);
+                 
+                 // Layered sine "curl" turbulence — swirling energy ribbons inside the glass
+                 const w1 = Math.sin(3.0 * x + t * 1.7 + Math.cos(2.0 * z - t)) * Math.cos(2.0 * y - t * 1.3);
+                 const w2 = Math.sin(4.0 * z - t * 1.1 + Math.cos(3.0 * x + t * 0.7)) * Math.cos(3.0 * y + t);
+                 const w3 = Math.sin(2.0 * y + t * 2.1 + Math.cos(4.0 * x - t * 0.5)) * Math.cos(2.0 * z + t * 0.9);
+                 
+                 // Gentle breathing of the whole orb
+                 const breath = 1.0 + 0.06 * Math.sin(t * 1.2) + 0.03 * Math.sin(t * 2.7 + 1.3);
+                 
+                 // Two populations blended by pure math: outer glass shell + inner energy core
+                 const band = 0.5 + 0.5 * Math.sin(frac * 6.28318 * 3.0 + t * 0.6);
+                 const shellMix = band * shell;
+                 
+                 // Radial modulation: shell particles hug the surface, core particles swirl deeper
+                 const rMod = breath * (1.0 - shellMix * (0.55 + 0.35 * Math.sin(th * 0.5 + t)));
+                 const dist = turb * 0.22;
+                 
+                 // Slow global rotation for that idle Siri drift
+                 const rotA = t * 0.25;
+                 const cA = Math.cos(rotA);
+                 const sA = Math.sin(rotA);
+                 const xr = x * cA - z * sA;
+                 const zr = x * sA + z * cA;
+                 
+                 const px = (xr + w1 * dist) * radius * rMod;
+                 const py = (y + w2 * dist * 1.15) * radius * rMod;
+                 const pz = (zr + w3 * dist) * radius * rMod;
+                 
+                 target.set(px, py, pz);
+                 
+                 // Iridescent glass palette: cyan -> violet -> magenta flowing across the surface
+                 const swirl = 0.5 + 0.5 * Math.sin(y * 2.0 + xr * 1.5 + t * 1.4 + w1 * 2.0);
+                 const hue = 0.52 + hueShift * 0.28 * swirl + 0.05 * Math.sin(t * 0.5 + frac * 6.28318);
+                 const edge = Math.abs(y0);
+                 const light = 0.55 + 0.25 * w2 * turb + 0.12 * edge;
+                 const sat = 0.75 + 0.2 * swirl;
+                 
+                 color.setHSL(hue % 1.0, Math.min(1.0, Math.max(0.0, sat)), Math.min(0.92, Math.max(0.15, light)));
+                 
+                 if (i === 0) {
+                   setInfo("Glass Orb // Siri iOS 27", "Iridescent breathing sphere with internal curl-flow energy ribbons. Tune Glass Depth for shell layering, Turbulence for inner chaos.");
+                   annotate("core", new THREE.Vector3(0, 0, 0), "Neural Core");
+                 }
+                 // USER CODE INJECTION END
+
+                 // LERP & UPDATE
+                 positions[i].lerp(target, 0.1);
+                 dummy.position.copy(positions[i]);
+                 dummy.updateMatrix();
+                 instancedMesh.setMatrixAt(i, dummy.matrix);
+                 instancedMesh.setColorAt(i, color); // Fix: Use 'color' which user modifies
+            }
+            instancedMesh.instanceMatrix.needsUpdate = true;
+            instancedMesh.instanceColor.needsUpdate = true;
+
+            composer.render();
+        }
+        animate();
+
+        // Jarvis UI hooks — input strip wiring
+        const orbInput = document.getElementById("orb-input");
+        if (orbInput) {
+            orbInput.focus();
+            orbInput.addEventListener("keydown", (event) => {
+                if (event.key === "Escape") {
+                    if (
+                        window.pywebview &&
+                        window.pywebview.api &&
+                        typeof window.pywebview.api.close === "function"
+                    ) {
+                        window.pywebview.api.close();
+                    }
+                    return;
+                }
+                if (event.key !== "Enter") return;
+                const text = orbInput.value.trim();
+                if (!text) return;
+                orbInput.value = "";
+                if (
+                    window.pywebview &&
+                    window.pywebview.api &&
+                    typeof window.pywebview.api.submit_command === "function"
+                ) {
+                    window.pywebview.api.submit_command(text);
+                }
+            });
+        }
+
+        function setOrbResponse(text) {
+            const el = document.getElementById("orb-response");
+            if (el) el.textContent = text;
+        }
+        window.setOrbResponse = setOrbResponse;
+
+        setOrbState("listening");
+    </script>
+</body>
+</html>
