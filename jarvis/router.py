@@ -1,6 +1,7 @@
 import ast
 import datetime
 import json
+import random
 import re
 from typing import Any
 
@@ -20,6 +21,31 @@ SLEEP_COMMANDS = {
     "good night",
     "shutdown",
 }
+
+INTERESTING_FACTS = [
+    "Octopuses have three hearts, and two of them stop beating while they swim.",
+    "Honey never spoils. Archaeologists have found 3,000-year-old honey that is still edible.",
+    "The Eiffel Tower grows about 6 inches taller in summer because heat expands the iron.",
+    "Bananas are berries, but strawberries are not.",
+    "A single bolt of lightning is about five times hotter than the surface of the Sun.",
+    "Sharks existed on Earth before trees did — by about 50 million years.",
+    "Your brain uses about 20% of your body's energy while only taking up 2% of its weight.",
+    "Cows have best friends and get stressed when they are separated from them.",
+    "Wombat poop is cube-shaped, so it doesn't roll away.",
+    "There are more possible chess games than there are atoms in the observable universe.",
+]
+
+FUNNY_LINES = [
+    "If at first you don't succeed, then skydiving is not for you.",
+    "I'm not saying I'm old, but my back goes out more than I do.",
+    "I used to play piano by ear, but now I use my hands.",
+    "I asked the treadmill if it wanted to hang out. It said no — it's flat-out busy.",
+    "My favorite exercise? Running my mouth.",
+    "I'm not lazy, I'm on energy-saving mode.",
+    "A clear conscience is usually the sign of a bad memory.",
+    "I told my dog it's time to go. It said, 'Oh, so you want me to stay?'",
+    "I'm in shape. Round is a shape.",
+]
 
 SYSTEM_PROMPT = (
     "You are Jarvis, a personal desktop assistant. Classify the user's text into "
@@ -205,11 +231,62 @@ class IntentRouter:
         if lower in {"thank you", "thanks", "thx", "thank you jarvis"}:
             return {"action": "chat", "response": "You're welcome!"}
 
+        entertainment = self._entertain(text)
+        if entertainment is not None:
+            return {"action": "chat", "response": entertainment}
+
         math_result = self._try_math(text)
         if math_result is not None:
             return {"action": "chat", "response": math_result}
 
         return None
+
+    def _entertain(self, text: str) -> str | None:
+        """Serve a random fact or joke for "tell me something ..." requests.
+
+        Returns a chat-ready string when `text` asks for entertainment, or
+        None when it doesn't. Tracks the last pick so the same line isn't
+        repeated back-to-back.
+        """
+        lower = text.strip().lower().rstrip("?!")
+        wants_funny = any(
+            word in lower for word in ("joke", "funny", "make me laugh", "laugh")
+        )
+        wants_fact = any(
+            word in lower for word in ("fact", "interesting", "learn")
+        )
+        wants_something = any(
+            phrase in lower
+            for phrase in (
+                "tell me something",
+                "say something",
+                "tell me anything",
+                "entertain me",
+            )
+        )
+
+        if wants_funny:
+            return self._pick_unique(FUNNY_LINES, "_last_funny")
+        if wants_fact:
+            return self._pick_unique(INTERESTING_FACTS, "_last_fact")
+        if wants_something:
+            bucket = FUNNY_LINES if random.random() < 0.5 else INTERESTING_FACTS
+            attr = "_last_funny" if bucket is FUNNY_LINES else "_last_fact"
+            return self._pick_unique(bucket, attr)
+        return None
+
+    def _pick_unique(self, bucket: list[str], state_attr: str) -> str:
+        """Pick a random line from `bucket`, avoiding the previous pick.
+
+        Stores the chosen index on `self` under `state_attr` so consecutive
+        calls don't return the same line.
+        """
+        if len(bucket) < 2:
+            return random.choice(bucket)
+        previous = getattr(self, state_attr, None)
+        index = random.choice([i for i in range(len(bucket)) if i != previous])
+        setattr(self, state_attr, index)
+        return bucket[index]
 
     @staticmethod
     def _try_math(text: str) -> str | None:
