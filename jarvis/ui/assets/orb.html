@@ -41,7 +41,8 @@
         }
         #orb-strip {
             flex: 0 0 auto;
-            height: 84px;
+            min-height: 84px;
+            max-height: 180px;
             box-sizing: border-box;
             display: flex;
             flex-direction: column;
@@ -69,15 +70,17 @@
         #orb-input:focus { border-color: rgba(255, 255, 255, 0.35); }
         #orb-response {
             flex: 0 0 auto;
+            width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
             pointer-events: none;
             color: rgba(255, 255, 255, 0.9);
             font: 13px/1.4 system-ui, sans-serif;
-            max-width: 340px;
             text-align: center;
-            max-height: 22px;
-            overflow: hidden;
-            white-space: nowrap;
-            text-overflow: ellipsis;
+            max-height: 96px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            overflow-wrap: anywhere;
         }
     </style>
     <script type="importmap">
